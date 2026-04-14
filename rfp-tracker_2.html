@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RFP Tracker</title>
+<style>
+:root {
+  --bg:#f7f6f3;--surface:#fff;--surface2:#f0ede8;--border:#e2ddd6;--border2:#ccc8c0;
+  --text:#1a1917;--text2:#6b6860;--text3:#9b9890;
+  --accent:#1a5fb4;--accent-bg:#e8f0fc;
+  --go-bg:#e6f4ea;--go-t:#1e6b35;
+  --nogo-bg:#fce8e6;--nogo-t:#b31412;
+  --pend-bg:#fef7e0;--pend-t:#8a6400;
+  --won-bg:#e6f4ea;--won-t:#1e6b35;
+  --lost-bg:#fce8e6;--lost-t:#b31412;
+  --sub-bg:#e8f0fc;--sub-t:#1a5fb4;
+  --prog-bg:#f0ede8;--prog-t:#6b6860;
+  --rev-bg:#f0e6fe;--rev-t:#6b21b0;
+  --r:8px;--rl:12px;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1a1917;--surface:#242320;--surface2:#2e2c29;--border:#3a3835;--border2:#4a4845;
+  --text:#e8e6e0;--text2:#9b9890;--text3:#6b6860;
+  --accent:#7aaaff;--accent-bg:#1a2a44;
+  --go-bg:#0d2b18;--go-t:#6fcf8e;--nogo-bg:#2b0d0d;--nogo-t:#f28b8a;
+  --pend-bg:#2b2200;--pend-t:#f5c842;--won-bg:#0d2b18;--won-t:#6fcf8e;
+  --lost-bg:#2b0d0d;--lost-t:#f28b8a;--sub-bg:#1a2a44;--sub-t:#7aaaff;
+  --prog-bg:#2e2c29;--prog-t:#9b9890;--rev-bg:#2a1a44;--rev-t:#c084fc;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+.app{max-width:1100px;margin:0 auto;padding:24px 20px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+h1{font-size:20px;font-weight:600;letter-spacing:-.3px;display:flex;align-items:center;gap:10px}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--border2);display:inline-block;transition:background .3s}
+.sync-dot.live{background:#22c55e}
+.sync-dot.syncing{background:#f59e0b;animation:pulse 1s infinite}
+.sync-dot.error{background:#ef4444}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.sync-label{font-size:12px;color:var(--text2);font-weight:400}
+.setup-bar{background:var(--pend-bg);border:1px solid var(--pend-t);border-radius:var(--r);padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.setup-bar p{font-size:13px;color:var(--pend-t)}
+.setup-bar a{color:var(--accent);font-weight:500}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.toolbar input,.toolbar select{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:7px 11px;font-size:13px;color:var(--text);outline:none}
+.toolbar input{flex:1;min-width:180px}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--accent)}
+.btn{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:7px 13px;font-size:13px;color:var(--text);cursor:pointer;font-weight:500;transition:background .12s,border-color .12s;white-space:nowrap}
+.btn:hover{background:var(--surface2);border-color:var(--border2)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{opacity:.88;background:var(--accent)}
+.btn-danger{color:var(--nogo-t)}
+.btn-danger:hover{background:var(--nogo-bg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:11px 13px}
+.stat-n{font-size:24px;font-weight:600;line-height:1}
+.stat-l{font-size:11px;color:var(--text2);margin-top:3px;text-transform:uppercase;letter-spacing:.4px}
+.n-go{color:var(--go-t)}.n-won{color:var(--won-t)}.n-sub{color:var(--sub-t)}
+.grid{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden;transition:border-color .15s}
+.card:hover{border-color:var(--border2)}
+.card-head{padding:13px 15px;cursor:pointer;user-select:none}
+.row1{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:5px}
+.card-name{font-size:14px;font-weight:600;flex:1}
+.due-badge{font-size:11px;font-weight:600;white-space:nowrap;padding:2px 8px;border-radius:20px}
+.dok{background:var(--go-bg);color:var(--go-t)}.dsoon{background:var(--pend-bg);color:var(--pend-t)}.durg{background:var(--nogo-bg);color:var(--nogo-t)}
+.card-client{font-size:12px;color:var(--text2);margin-bottom:7px}
+.badges{display:flex;gap:5px;flex-wrap:wrap}
+.badge{font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.b-go{background:var(--go-bg);color:var(--go-t)}.b-nogo{background:var(--nogo-bg);color:var(--nogo-t)}.b-pend{background:var(--pend-bg);color:var(--pend-t)}
+.b-won{background:var(--won-bg);color:var(--won-t)}.b-lost{background:var(--lost-bg);color:var(--lost-t)}.b-sub{background:var(--sub-bg);color:var(--sub-t)}
+.b-prog{background:var(--prog-bg);color:var(--prog-t)}.b-nosub{background:var(--prog-bg);color:var(--prog-t)}
+.b-rev{background:var(--rev-bg);color:var(--rev-t)}.b-notrev{background:var(--prog-bg);color:var(--prog-t)}
+.b-person{background:var(--surface2);color:var(--text2)}
+.card-meta{display:flex;gap:12px;margin-top:7px;font-size:12px;color:var(--text2);flex-wrap:wrap}
+.expand{display:none;border-top:1px solid var(--border);padding:13px 15px}
+.expand.open{display:block}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 20px;margin-bottom:11px}
+.dl{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+.dv{font-size:13px;color:var(--text)}
+.dv a{color:var(--accent);text-decoration:none}.dv a:hover{text-decoration:underline}
+.notes-box{background:var(--surface2);border-radius:var(--r);padding:9px 11px;font-size:13px;line-height:1.6;margin-bottom:11px}
+.qe{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding-top:9px;border-top:1px solid var(--border)}
+.qe select{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:5px 9px;font-size:12px;color:var(--text);cursor:pointer}
+.empty{text-align:center;padding:40px;color:var(--text2)}
+.loading{text-align:center;padding:40px;color:var(--text2);font-size:13px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:22px;width:min(540px,100%);max-height:92vh;overflow-y:auto}
+.modal h2{font-size:15px;font-weight:600;margin-bottom:16px}
+.fg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg.full{grid-column:1/-1}
+.fg label{font-size:12px;color:var(--text2);font-weight:500}
+.fg input,.fg select,.fg textarea{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:7px 10px;font-size:13px;color:var(--text);font-family:inherit;outline:none}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--accent)}
+.fg textarea{resize:vertical;min-height:68px}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;padding-top:13px;border-top:1px solid var(--border)}
+.cfg-modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:22px;width:min(500px,100%);max-height:92vh;overflow-y:auto}
+.cfg-modal h2{font-size:15px;font-weight:600;margin-bottom:6px}
+.cfg-modal p{font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6}
+.url-input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:9px 11px;font-size:13px;color:var(--text);font-family:monospace;outline:none;margin-bottom:10px}
+.url-input:focus{border-color:var(--accent)}
+.steps{counter-reset:s;margin-bottom:16px}
+.steps li{counter-increment:s;font-size:13px;color:var(--text2);margin-bottom:8px;padding-left:4px;line-height:1.6;list-style:none}
+.steps li::before{content:counter(s)". ";font-weight:600;color:var(--accent)}
+.steps li a{color:var(--accent)}
+.steps code{background:var(--surface2);border-radius:4px;padding:1px 5px;font-size:12px;font-family:monospace}
+@media(max-width:560px){.fg-grid{grid-template-columns:1fr}.fg.full{grid-column:1}.dgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>
+      RFP Tracker
+      <span class="sync-dot" id="sdot"></span>
+      <span class="sync-label" id="slabel">Not connected</span>
+    </h1>
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
+      <button class="btn" onclick="exportCSV()">Export CSV</button>
+      <button class="btn" onclick="openCfg()">⚙ Connect Sheet</button>
+      <button class="btn btn-primary" onclick="openModal()">+ Add RFP</button>
+    </div>
+  </header>
+
+  <div class="setup-bar" id="setup-bar">
+    <p>Not connected to a Google Sheet yet — data is saved locally in your browser. <strong>Click "Connect Sheet" to go live.</strong></p>
+    <button class="btn btn-primary" onclick="openCfg()">Connect Sheet</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Search project or client…" oninput="render()">
+    <select id="fg-go" onchange="render()"><option value="">All decisions</option><option>GO</option><option>NO GO</option><option>PENDING</option></select>
+    <select id="fg-status" onchange="render()"><option value="">All statuses</option><option>In Progress</option><option>Submitted</option><option>Won</option><option>Lost</option><option>Not Submitted</option></select>
+    <select id="fg-reviewer" onchange="render()"><option value="">All reviewers</option></select>
+    <select id="fg-sort" onchange="render()"><option value="due">Sort: Due date</option><option value="name">Sort: Name</option><option value="client">Sort: Client</option></select>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this)closeModal()">
+<div class="modal">
+  <h2 id="modal-title">Add new RFP</h2>
+  <div class="fg-grid">
+    <div class="fg full"><label>Project name *</label><input id="f-name" type="text"></div>
+    <div class="fg"><label>Client</label><input id="f-client" type="text"></div>
+    <div class="fg"><label>Due date</label><input id="f-due" type="date"></div>
+    <div class="fg"><label>Questions deadline</label><input id="f-qdl" type="date"></div>
+    <div class="fg"><label>Reviewer</label><input id="f-reviewer" type="text"></div>
+    <div class="fg full"><label>Link to RFP document</label><input id="f-link" type="text" placeholder="https://…"></div>
+    <div class="fg"><label>Review status</label><select id="f-review"><option>Not Reviewed</option><option>Reviewed</option></select></div>
+    <div class="fg"><label>Go / No Go</label><select id="f-go"><option>PENDING</option><option>GO</option><option>NO GO</option></select></div>
+    <div class="fg"><label>Budget (if known)</label><input id="f-budget" type="text" placeholder="e.g. $100,000"></div>
+    <div class="fg"><label>Bid status</label><select id="f-status"><option>In Progress</option><option>Submitted</option><option>Won</option><option>Lost</option><option>Not Submitted</option></select></div>
+    <div class="fg full"><label>Notes</label><textarea id="f-notes" placeholder="Teaming partners, context, competition…"></textarea></div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" id="save-btn" onclick="saveRFP()">Save RFP</button>
+  </div>
+</div>
+</div>
+
+<!-- Config Modal -->
+<div class="modal-bg" id="cfg-bg" onclick="if(event.target===this)closeCfg()">
+<div class="cfg-modal">
+  <h2>Connect to Google Sheet</h2>
+  <p>This wires up the tracker to a shared Google Sheet so everyone on your team sees live data. Follow the steps below once — takes about 5 minutes.</p>
+  <ol class="steps">
+    <li>Go to <a href="https://sheets.google.com" target="_blank">sheets.google.com</a> and create a new blank spreadsheet. Name it <strong>RFP Tracker</strong>.</li>
+    <li>In the spreadsheet, click <strong>Extensions → Apps Script</strong>.</li>
+    <li>Delete any code in the editor and paste in the contents of the file <code>rfp-tracker-backend.gs</code> (included with this package).</li>
+    <li>Click <strong>Save</strong> (disk icon), then click <strong>Deploy → New deployment</strong>.</li>
+    <li>Set type to <strong>Web app</strong>. Set "Execute as" to <strong>Me</strong>. Set "Who has access" to <strong>Anyone</strong> (or Anyone within your org). Click <strong>Deploy</strong>.</li>
+    <li>Copy the <strong>Web app URL</strong> shown after deployment. It looks like: <code>https://script.google.com/macros/s/…/exec</code></li>
+    <li>Paste that URL in the box below and click Connect.</li>
+  </ol>
+  <input class="url-input" id="cfg-url" type="text" placeholder="https://script.google.com/macros/s/…/exec">
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="btn btn-primary" onclick="connectSheet()">Connect</button>
+    <button class="btn" id="test-btn" onclick="testConnection()" style="display:none">Test connection</button>
+    <button class="btn btn-danger" onclick="disconnectSheet()" style="display:none" id="disc-btn">Disconnect</button>
+  </div>
+  <p id="cfg-status" style="font-size:13px;min-height:20px"></p>
+  <div class="modal-foot" style="margin-top:8px">
+    <button class="btn" onclick="closeCfg()">Close</button>
+  </div>
+</div>
+</div>
+
+<script>
+const LS_KEY = 'rfp_tracker_v3';
+const LS_URL = 'rfp_sheet_url';
+
+const DEFAULT = [
+  {id:'1',name:'Community Improvement Plan',client:'Prince Edward County',due:'2026-04-01',qdl:'2026-03-25',link:'https://thecounty.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/ae9927bc-4271-41ac-aaa9-49abd5d23bfc',reviewer:'Jesse',review:'Reviewed',go:'GO',budget:'$100,000',notes:'',status:'In Progress'},
+  {id:'2',name:'Official Plan Review and Update',client:'Town of Cobourg',due:'2026-04-15',qdl:'2026-04-08',link:'https://cobourg.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/8ea1baae-5168-40fc-a713-b26da7d068f2',reviewer:'Mike',review:'Reviewed',go:'PENDING',budget:'$233,255',notes:'',status:'In Progress'},
+  {id:'3',name:'Campus Planning and Concept Design Services VOR',client:'Ontario Tech University',due:'2026-04-24',qdl:'',link:'https://biddingo.com/ontariotechu/bid/1/41101702/41268728/verification',reviewer:'Ranee',review:'Reviewed',go:'GO',budget:'N/A',notes:'Teaming up with Urban Land Advisors',status:'In Progress'},
+  {id:'4',name:'Development Charges Background Study and Community Benefits Charges Strategy and Bylaws',client:'Town of Halton Hills',due:'2026-05-04',qdl:'2026-04-27',link:'https://haltonhills.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/75c25a77-bd40-483c-95fa-c9616f25b1dc',reviewer:'Mike',review:'Reviewed',go:'NO GO',budget:'',notes:'Includes financial components requiring a teaming partner. Hemson did the previous update and is expected to win based on previous experience.',status:'Not Submitted'},
+  {id:'5',name:'Land Use Study — Comprehensive Block Plan for Stouffville GO MTSA',client:'Town of Whitchurch-Stouffville',due:'2026-04-24',qdl:'2026-04-09',link:'https://townofws.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/a0bfd2ea-69c0-42c2-9fec-bcf9337748e7',reviewer:'Michelle',review:'Not Reviewed',go:'PENDING',budget:'',notes:'',status:'In Progress'},
+  {id:'6',name:'River District Streetscape Renewal Plan',client:'Owen Sound',due:'2026-04-29',qdl:'2026-04-22',link:'https://owensound.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/22b45c5a-52d5-4595-81eb-9f531f136e75',reviewer:'Michelle',review:'Not Reviewed',go:'PENDING',budget:'',notes:'',status:'In Progress'}
+];
+
+let rfps = [];
+let nextId = 100;
+let expanded = {};
+let editId = null;
+let sheetUrl = '';
+let syncState = 'local'; // local | syncing | live | error
+
+function lsLoad() {
+  try { const s = localStorage.getItem(LS_KEY); if(s) return JSON.parse(s); } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT));
+}
+function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(rfps)); } catch(e){} }
+function getUrl() { return localStorage.getItem(LS_URL) || ''; }
+function setUrl(u) { localStorage.setItem(LS_URL, u); }
+
+function setSyncState(state, label) {
+  syncState = state;
+  const dot = document.getElementById('sdot');
+  const lbl = document.getElementById('slabel');
+  dot.className = 'sync-dot ' + state;
+  lbl.textContent = label || { local:'Local only', syncing:'Syncing…', live:'Live — Google Sheet', error:'Sync error' }[state] || state;
+  document.getElementById('setup-bar').style.display = (state === 'local' || state === 'error') ? 'flex' : 'none';
+}
+
+async function api(action, body = {}) {
+  const url = getUrl();
+  if (!url) throw new Error('No sheet URL configured');
+  const params = new URLSearchParams({ action });
+  const res = await fetch(url + '?' + params, {
+    method: 'POST',
+    body: JSON.stringify({ action, ...body }),
+    headers: { 'Content-Type': 'text/plain' }
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'API error');
+  return json;
+}
+
+async function loadFromSheet() {
+  setSyncState('syncing');
+  try {
+    const result = await api('getAll');
+    if (result.data && result.data.length > 0) {
+      // Sheet has data — use it as the source of truth
+      rfps = result.data;
+    } else {
+      // Sheet is empty — push whatever we have locally up to it
+      if (rfps.length === 0) rfps = JSON.parse(JSON.stringify(DEFAULT));
+      await api('saveAll', { items: rfps });
+    }
+    nextId = rfps.length ? Math.max(...rfps.map(r => parseInt(r.id)||0)) + 1 : 100;
+    lsSave();
+    setSyncState('live');
+    render();
+  } catch(e) {
+    setSyncState('error', 'Sheet error — using local');
+    render();
+  }
+}
+
+async function pushSave(item) {
+  if (!getUrl()) { lsSave(); return; }
+  setSyncState('syncing');
+  try {
+    await api('save', { item });
+    setSyncState('live');
+  } catch(e) {
+    setSyncState('error', 'Save failed — saved locally');
+    lsSave();
+  }
+}
+
+async function pushDelete(id) {
+  if (!getUrl()) { lsSave(); return; }
+  setSyncState('syncing');
+  try {
+    await api('delete', { id });
+    setSyncState('live');
+  } catch(e) {
+    setSyncState('error', 'Delete failed — saved locally');
+    lsSave();
+  }
+}
+
+// ── UI helpers ──
+function fmt(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  return `${parseInt(day)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m)-1]} ${y}`;
+}
+function days(d) {
+  if (!d) return null;
+  const t = new Date(); t.setHours(0,0,0,0);
+  return Math.ceil((new Date(d+'T00:00:00') - t) / 86400000);
+}
+function dueBadge(d) {
+  const n = days(d); if (n===null) return '';
+  if (n<0) return `<span class="due-badge durg">${Math.abs(n)}d overdue</span>`;
+  if (n===0) return `<span class="due-badge durg">Due today</span>`;
+  if (n<=5) return `<span class="due-badge durg">${n}d left</span>`;
+  if (n<=14) return `<span class="due-badge dsoon">${n}d left</span>`;
+  return `<span class="due-badge dok">${n}d left</span>`;
+}
+function goBadge(g) {
+  return g==='GO'?'<span class="badge b-go">GO</span>':g==='NO GO'?'<span class="badge b-nogo">NO GO</span>':'<span class="badge b-pend">PENDING</span>';
+}
+function statusBadge(s) {
+  const m={Won:'b-won',Lost:'b-lost',Submitted:'b-sub','In Progress':'b-prog','Not Submitted':'b-nosub'};
+  return `<span class="badge ${m[s]||'b-prog'}">${s}</span>`;
+}
+function revBadge(r) {
+  return r==='Reviewed'?'<span class="badge b-rev">Reviewed</span>':'<span class="badge b-notrev">Not reviewed</span>';
+}
+
+function render() {
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  const fg=document.getElementById('fg-go').value;
+  const fs=document.getElementById('fg-status').value;
+  const fr=document.getElementById('fg-reviewer').value;
+  const sort=document.getElementById('fg-sort').value;
+
+  const revs=[...new Set(rfps.map(r=>r.reviewer).filter(Boolean))].sort();
+  const rSel=document.getElementById('fg-reviewer');
+  const rv=rSel.value;
+  rSel.innerHTML='<option value="">All reviewers</option>'+revs.map(r=>`<option${r===rv?' selected':''}>${r}</option>`).join('');
+
+  let list=rfps.filter(r=>{
+    if(q&&!r.name.toLowerCase().includes(q)&&!(r.client||'').toLowerCase().includes(q))return false;
+    if(fg&&r.go!==fg)return false;
+    if(fs&&r.status!==fs)return false;
+    if(fr&&r.reviewer!==fr)return false;
+    return true;
+  });
+  list.sort((a,b)=>{
+    if(sort==='due')return(a.due||'9999')<(b.due||'9999')?-1:1;
+    if(sort==='name')return a.name.localeCompare(b.name);
+    if(sort==='client')return(a.client||'').localeCompare(b.client||'');
+    return 0;
+  });
+
+  document.getElementById('stats').innerHTML=[
+    ['Total',rfps.length,''],
+    ['Going for it',rfps.filter(r=>r.go==='GO').length,'n-go'],
+    ['Submitted',rfps.filter(r=>r.status==='Submitted').length,'n-sub'],
+    ['Won',rfps.filter(r=>r.status==='Won').length,'n-won'],
+    ['Lost',rfps.filter(r=>r.status==='Lost').length,''],
+    ['No bid',rfps.filter(r=>r.status==='Not Submitted').length,''],
+  ].map(([l,n,c])=>`<div class="stat"><div class="stat-n ${c}">${n}</div><div class="stat-l">${l}</div></div>`).join('');
+
+  if(!list.length){document.getElementById('grid').innerHTML='<div class="empty">No RFPs match your filters.</div>';return;}
+  document.getElementById('grid').innerHTML=list.map(r=>{
+    const ex=expanded[r.id];
+    return`<div class="card">
+      <div class="card-head" onclick="toggle('${r.id}')">
+        <div class="row1"><div class="card-name">${r.name}</div>${dueBadge(r.due)}</div>
+        <div class="card-client">${r.client||''}</div>
+        <div class="badges">${goBadge(r.go)}${statusBadge(r.status)}${revBadge(r.review)}${r.reviewer?`<span class="badge b-person">${r.reviewer}</span>`:''}</div>
+        <div class="card-meta">
+          <span>Due ${fmt(r.due)}</span>
+          ${r.qdl?`<span>Q's by ${fmt(r.qdl)}</span>`:''}
+          ${r.budget?`<span>${r.budget}</span>`:''}
+        </div>
+      </div>
+      <div class="expand ${ex?'open':''}">
+        <div class="dgrid">
+          <div><div class="dl">RFP document</div><div class="dv">${r.link?`<a href="${r.link}" target="_blank" rel="noopener">Open link ↗</a>`:'—'}</div></div>
+          <div><div class="dl">Budget</div><div class="dv">${r.budget||'—'}</div></div>
+          <div><div class="dl">Questions deadline</div><div class="dv">${fmt(r.qdl)}</div></div>
+          <div><div class="dl">Reviewer</div><div class="dv">${r.reviewer||'—'}</div></div>
+        </div>
+        ${r.notes?`<div class="notes-box">${r.notes}</div>`:''}
+        <div class="qe">
+          <select onchange="quickUpdate('${r.id}','go',this.value)">
+            <option${r.go==='PENDING'?' selected':''}>PENDING</option>
+            <option${r.go==='GO'?' selected':''}>GO</option>
+            <option${r.go==='NO GO'?' selected':''}>NO GO</option>
+          </select>
+          <select onchange="quickUpdate('${r.id}','status',this.value)">
+            <option${r.status==='In Progress'?' selected':''}>In Progress</option>
+            <option${r.status==='Submitted'?' selected':''}>Submitted</option>
+            <option${r.status==='Won'?' selected':''}>Won</option>
+            <option${r.status==='Lost'?' selected':''}>Lost</option>
+            <option${r.status==='Not Submitted'?' selected':''}>Not Submitted</option>
+          </select>
+          <select onchange="quickUpdate('${r.id}','review',this.value)">
+            <option${r.review==='Not Reviewed'?' selected':''}>Not Reviewed</option>
+            <option${r.review==='Reviewed'?' selected':''}>Reviewed</option>
+          </select>
+          <button class="btn" onclick="openModal('${r.id}');event.stopPropagation()">Edit</button>
+          <button class="btn btn-danger" onclick="deleteRFP('${r.id}');event.stopPropagation()">Delete</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggle(id){expanded[id]=!expanded[id];render();}
+
+async function quickUpdate(id,field,val){
+  const r=rfps.find(x=>x.id===id);
+  if(r){r[field]=val;lsSave();render();await pushSave(r);}
+}
+
+async function deleteRFP(id){
+  if(!confirm('Remove this RFP?'))return;
+  rfps=rfps.filter(x=>x.id!==id);
+  lsSave();render();await pushDelete(id);
+}
+
+function openModal(id){
+  editId=id||null;
+  const r=id?rfps.find(x=>x.id===id):{};
+  document.getElementById('modal-title').textContent=id?'Edit RFP':'Add new RFP';
+  ['name','client','link','reviewer','budget','notes'].forEach(f=>document.getElementById('f-'+f).value=r[f]||'');
+  document.getElementById('f-due').value=r.due||'';
+  document.getElementById('f-qdl').value=r.qdl||'';
+  document.getElementById('f-review').value=r.review||'Not Reviewed';
+  document.getElementById('f-go').value=r.go||'PENDING';
+  document.getElementById('f-status').value=r.status||'In Progress';
+  document.getElementById('modal-bg').classList.add('open');
+  document.getElementById('f-name').focus();
+}
+function closeModal(){document.getElementById('modal-bg').classList.remove('open');editId=null;}
+
+async function saveRFP(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){alert('Project name is required.');return;}
+  const btn=document.getElementById('save-btn');
+  btn.disabled=true;btn.textContent='Saving…';
+  const r={
+    id:editId||String(nextId++),
+    name,client:document.getElementById('f-client').value.trim(),
+    due:document.getElementById('f-due').value,
+    qdl:document.getElementById('f-qdl').value,
+    link:document.getElementById('f-link').value.trim(),
+    reviewer:document.getElementById('f-reviewer').value.trim(),
+    review:document.getElementById('f-review').value,
+    go:document.getElementById('f-go').value,
+    budget:document.getElementById('f-budget').value.trim(),
+    status:document.getElementById('f-status').value,
+    notes:document.getElementById('f-notes').value.trim()
+  };
+  if(editId){const i=rfps.findIndex(x=>x.id===editId);rfps[i]=r;}
+  else rfps.push(r);
+  lsSave();closeModal();render();
+  await pushSave(r);
+  btn.disabled=false;btn.textContent='Save RFP';
+}
+
+function exportCSV(){
+  const cols=['name','client','due','qdl','link','reviewer','review','go','budget','status','notes'];
+  const hdr='Name,Client,Due Date,Questions Deadline,RFP Link,Reviewer,Review Status,GO/NO GO,Budget,Status,Notes';
+  const rows=rfps.map(r=>cols.map(c=>`"${(r[c]||'').replace(/"/g,'""')}"`).join(','));
+  const blob=new Blob([hdr+'\n'+rows.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`rfp-tracker-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+}
+
+// Config modal
+function openCfg(){
+  const url=getUrl();
+  document.getElementById('cfg-url').value=url||'';
+  document.getElementById('cfg-status').textContent='';
+  document.getElementById('test-btn').style.display=url?'inline-block':'none';
+  document.getElementById('disc-btn').style.display=url?'inline-block':'none';
+  document.getElementById('cfg-bg').classList.add('open');
+}
+function closeCfg(){document.getElementById('cfg-bg').classList.remove('open');}
+
+async function connectSheet(){
+  const url=document.getElementById('cfg-url').value.trim();
+  if(!url){document.getElementById('cfg-status').textContent='Please enter a URL.';return;}
+  document.getElementById('cfg-status').textContent='Testing connection…';
+  setUrl(url);
+  try{
+    await loadFromSheet();
+    document.getElementById('cfg-status').textContent='Connected! Loading data from sheet…';
+    document.getElementById('test-btn').style.display='inline-block';
+    document.getElementById('disc-btn').style.display='inline-block';
+    setTimeout(closeCfg,1200);
+  }catch(e){
+    document.getElementById('cfg-status').textContent='Could not connect. Check the URL and make sure the deployment is set to "Anyone can access".';
+    setSyncState('error','Connection failed');
+  }
+}
+
+async function testConnection(){
+  document.getElementById('cfg-status').textContent='Testing…';
+  try{
+    const r=await api('getAll');
+    document.getElementById('cfg-status').textContent=`Connected — ${r.data.length} RFPs in sheet.`;
+    setSyncState('live');
+  }catch(e){
+    document.getElementById('cfg-status').textContent='Error: '+e.message;
+    setSyncState('error','Connection failed');
+  }
+}
+
+function disconnectSheet(){
+  if(!confirm('Disconnect from Google Sheet? Your local data will remain.'))return;
+  localStorage.removeItem(LS_URL);
+  setSyncState('local');
+  document.getElementById('cfg-url').value='';
+  document.getElementById('test-btn').style.display='none';
+  document.getElementById('disc-btn').style.display='none';
+  document.getElementById('cfg-status').textContent='Disconnected.';
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeCfg();}});
+
+// Init
+rfps = lsLoad();
+nextId = rfps.length ? Math.max(...rfps.map(r=>parseInt(r.id)||0))+1 : 100;
+const savedUrl = getUrl();
+if (savedUrl) { sheetUrl = savedUrl; loadFromSheet(); }
+else { setSyncState('local'); render(); }
+</script>
+</body>
+</html>
